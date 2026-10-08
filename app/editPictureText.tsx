@@ -4,8 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
-  SafeAreaView,
   View,
   Text,
   StyleSheet,
@@ -22,6 +22,7 @@ import {
   Modal,
   Dimensions,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import ImageViewer from "react-native-image-zoom-viewer";
 
 export default function EditPictureText() {
@@ -65,22 +66,26 @@ export default function EditPictureText() {
 
   //-----------------------------------------------------------------------------------------------------
   //RJP 03/4/2025<-- debug to show all async storage key value
-  useEffect(() => {
-    // Debugging: Log all AsyncStorage keys
-    AsyncStorage.getAllKeys()
-      .then(async (keys) => {
-        console.log("🔹 AsyncStorage Keys:", keys);
-
-        // Retrieve values for each key
-        const keyValues = await AsyncStorage.multiGet(keys);
-        keyValues.forEach(([key, value]) => {
-          console.log(`🔹 ${key}: ${value}`);
-        });
-      })
-      .catch((error) =>
-        console.error("⚠️ Error fetching AsyncStorage keys:", error)
-      );
-  }, []);
+  // RHCM 5/28/2026: Disabled. This was a development-time dump that printed
+  // EVERY AsyncStorage key/value (auth code, picture serials, etc.) to the log
+  // each time editPictureText opened. Privacy risk if a user shared a device
+  // log or screen recording.
+  // useEffect(() => {
+  //   // Debugging: Log all AsyncStorage keys
+  //   AsyncStorage.getAllKeys()
+  //     .then(async (keys) => {
+  //       console.log("🔹 AsyncStorage Keys:", keys);
+  //
+  //       // Retrieve values for each key
+  //       const keyValues = await AsyncStorage.multiGet(keys);
+  //       keyValues.forEach(([key, value]) => {
+  //         console.log(`🔹 ${key}: ${value}`);
+  //       });
+  //     })
+  //     .catch((error) =>
+  //       console.error("⚠️ Error fetching AsyncStorage keys:", error)
+  //     );
+  // }, []);
   //end
   //---------------------------------------------------------------------------------------
 

@@ -16,7 +16,10 @@ import { XMLParser } from "fast-xml-parser";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Device from "expo-device"; //
 //import DeviceInfo from "react-native-device-info";//
-import { getDeviceID } from "../components/deviceInfo";
+import {
+  getDeviceID,
+  readStoredAuthorizationCode,
+} from "../components/deviceInfo";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Feather } from "@expo/vector-icons"; // ADDED: JM 03-21-2025
@@ -62,16 +65,22 @@ const AddProcedure: React.FC = () => {
 
   const createProcedure = async () => {
     try {
-      //const deviceID = await AsyncStorage.getItem('deviceID');
-      const authorizationCode = await AsyncStorage.getItem("authorizationCode");
+      const currentDeviceId = deviceID ?? (await getDeviceID());
+      // RHCM 10/02/2026: Re-read the current device/auth state before submitting Add Procedure so a fresh account or app restart does not trip the missing-code guard.
+      const authorizationCode =
+        (await readStoredAuthorizationCode()) ||
+        (await AsyncStorage.getItem("authorizationCode")) ||
+        (await AsyncStorage.getItem("AUTH_CODE"));
 
-      if (!deviceID || !authorizationCode) {
+      if (!currentDeviceId?.id || !authorizationCode) {
         Alert.alert(
           "Error",
           "Device information or authorization code not found"
         );
         return false;
       }
+
+      setDeviceID(currentDeviceId);
 
       const currentDate = new Date();
       const formattedDate = `${String(currentDate.getMonth() + 1).padStart(
@@ -84,12 +93,12 @@ const AddProcedure: React.FC = () => {
         2,
         "0"
       )}:${String(currentDate.getMinutes()).padStart(2, "0")}`;
-      const keyString = `${deviceID.id}${formattedDate}${authorizationCode}`;
+      const keyString = `${currentDeviceId.id}${formattedDate}${authorizationCode}`;
       const key = CryptoJS.SHA1(keyString).toString();
 
       //Construct API URL
       const url = `https://PrefPic.com/dev/PPService/CreateProcedure.php?DeviceID=${encodeURIComponent(
-        deviceID.id
+        currentDeviceId.id
       )}&Date=${formattedDate}&Key=${key}&AC=${authorizationCode}&PrefPicVersion=1&Name=${encodeURIComponent(
         procedureName
       )}`;

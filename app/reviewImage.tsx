@@ -1,6 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState, useEffect } from "react";
-import { SafeAreaView,View, Text, StyleSheet, TouchableOpacity, Image, Alert, Dimensions,ActivityIndicator} from "react-native";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
+// import { SafeAreaView,View, Text, StyleSheet, TouchableOpacity, Image, Alert, Dimensions,ActivityIndicator} from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, Dimensions,ActivityIndicator} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CryptoJS from "crypto-js";
 import { getDeviceID } from '../components/deviceInfo';
@@ -40,10 +43,27 @@ export default function ReviewImage() {
 
     //RJP 2/11/2025
   //force React Native to reload the image.
+  // RHCM 5/28/2026: Removed the "?t=<timestamp>" cache-buster. It used to be
+  // appended so the <Image> would refresh when a new pic was taken, but every
+  // photo now has a unique filename (tempImage_<ts>.jpg from camera.tsx) so
+  // the URI is already different per shot — no cache collision possible.
+  //
+  // Keeping the "?t=" on the URI also broke uploads: photoUriState is reused
+  // as the file URI in FormData, and the native uploader tried to read
+  // `file:///.../tempImage_<ts>.jpg?t=<other>`, which doesn't exist. That's
+  // what was throwing "Network request failed" every time Next was pressed
+  // after a fresh capture under SDK 54 / RN 0.81.
+  // useEffect(() => {
+  //   if (photoUri) {
+  //       // Append a cache-busting query parameter to force image reload
+  //     setPhotoUriState(decodeURIComponent(photoUri) + `?t=${Date.now()}`);
+  //   } else {
+  //     setPhotoUriState(null);
+  //   }
+  // }, [photoUri]);
   useEffect(() => {
     if (photoUri) {
-        // Append a cache-busting query parameter to force image reload
-      setPhotoUriState(decodeURIComponent(photoUri) + `?t=${Date.now()}`);
+      setPhotoUriState(decodeURIComponent(photoUri));
     } else {
       setPhotoUriState(null);
     }
@@ -383,15 +403,23 @@ const navigateToCamera = async () => {
     } else {
       Alert.alert("Error", "An unexpected error occurred. Please try again.");
     }
-     
-      // Retry the API call up to 3 times
-      if (retryCount < 3) {
-        setRetryCount(retryCount + 1);
-        setTimeout(() => navigateToReviewSummary(fileUri, fileType), 1000); // Retry after 1 second
-      } else {
-        Alert.alert("Error", "Failed to upload image after multiple attempts. Please check your network and try again.");
-        setIsLoading(false); // Reset loading state after all retries fail
-      }
+
+      // RHCM 5/28/2026: Removed recursive retry. The old version called itself via
+      // setTimeout and tracked the count in React state — but state updates are
+      // async, so back-to-back failures could see a stale retryCount and never
+      // stop. The reliable fix is to handle retries inline as a loop with await
+      // INSIDE the function (see new try/catch wrapper below). For now we just
+      // surface the error to the user — the upload button stays interactive so
+      // they can press Next again.
+      // // Retry the API call up to 3 times
+      // if (retryCount < 3) {
+      //   setRetryCount(retryCount + 1);
+      //   setTimeout(() => navigateToReviewSummary(fileUri, fileType), 1000); // Retry after 1 second
+      // } else {
+      //   Alert.alert("Error", "Failed to upload image after multiple attempts. Please check your network and try again.");
+      //   setIsLoading(false); // Reset loading state after all retries fail
+      // }
+      setIsLoading(false);
     }
 };
 

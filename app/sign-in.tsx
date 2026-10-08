@@ -1,12 +1,19 @@
 import React, { useState, useEffect, useContext } from "react";
-import { ImageBackground, StyleSheet, View, Text, Image, TextInput, Alert, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Linking, Dimensions, SafeAreaView } from "react-native";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
+// import { ImageBackground, StyleSheet, View, Text, Image, TextInput, Alert, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Linking, Dimensions, SafeAreaView } from "react-native";
+import { ImageBackground, StyleSheet, View, Text, Image, TextInput, Alert, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Linking, Dimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import CheckBox from "expo-checkbox";
 import { useRouter } from "expo-router";
 import CryptoJS from "crypto-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthContext } from "../context/AuthContext";
 import constants from "expo-constants";
-import { getDeviceID } from "../components/deviceInfo";
+import {
+  getDeviceID,
+  persistAuthorizationCode,
+  readStoredAuthorizationCode,
+} from "../components/deviceInfo";
 import { XMLParser } from "fast-xml-parser";
 import * as Device from "expo-device"; // Import expo-device to get device info
 // import * as SplashScreen from "expo-splash-screen";
@@ -242,8 +249,12 @@ export default function Signin() {
 
       if (resultInfo?.Result === "Success") {
         const authorizationCode = resultInfo?.Auth;
-        await AsyncStorage.setItem("AUTH_CODE", authorizationCode || "");
-        saveAuthCode(authorizationCode || "");
+        const safeAuthCode = authorizationCode || "";
+        // RHCM 10/02/2026: Persist the live auth token in both storage keys to keep the demo/account flow and downstream screens in sync.
+        await persistAuthorizationCode(safeAuthCode);
+        saveAuthCode(safeAuthCode);
+        const fallbackAuthCode = await readStoredAuthorizationCode();
+        console.log("Persisted auth code for sign-in:", fallbackAuthCode);
 
         const userDetails = await AsyncStorage.getItem("userDetails");
         const parsedUserDetails = userDetails ? JSON.parse(userDetails) : null;

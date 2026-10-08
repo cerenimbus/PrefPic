@@ -1,5 +1,8 @@
   import React, { createContext, useState, useEffect } from "react";
-  import AsyncStorage from "@react-native-async-storage/async-storage";
+  import {
+    readStoredAuthorizationCode,
+    persistAuthorizationCode,
+  } from "../components/deviceInfo";
 
   // Define the type for AuthContext
   interface AuthContextType {
@@ -14,11 +17,11 @@
   export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [authCode, setAuthCode] = useState<string | null>(null);
 
-    // Load stored auth code on app start
+    // RHCM 10/02/2026: Load the stored auth code from the normalized storage keys so the app restores the logged-in session after a restart.
     useEffect(() => {
       const loadAuthCode = async () => {
         try {
-          const storedCode = await AsyncStorage.getItem("AUTH_CODE");
+          const storedCode = await readStoredAuthorizationCode();
           if (storedCode) {
             setAuthCode(storedCode);
           }
@@ -29,10 +32,10 @@
       loadAuthCode();
     }, []);
 
-    // Save auth code to AsyncStorage and state
+    // RHCM 10/02/2026: Persist the auth code to both keys and state so the sign-in and account screens do not diverge on the same session.
     const saveAuthCode = async (code: string) => {
       try {
-        await AsyncStorage.setItem("AUTH_CODE", code);
+        await persistAuthorizationCode(code);
         setAuthCode(code);
       } catch (error) {
         console.error("Error saving auth code:", error);

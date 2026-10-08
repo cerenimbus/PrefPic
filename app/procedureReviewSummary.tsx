@@ -1,7 +1,10 @@
 
 import { router, useRouter, useLocalSearchParams } from "expo-router";
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Alert, SafeAreaView, ActivityIndicator } from "react-native";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
+// import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Alert, SafeAreaView, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Alert, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";
@@ -41,11 +44,21 @@ export default function ProcedureReviewSummary() {
     fetchDeviceID();
   }, []);
 
+  // RHCM 5/28/2026: Wait for BOTH deviceID and authorizationCode before fetching.
+  // Previously this fired as soon as deviceID was set, but the request hash uses
+  // authorizationCode which is set by a separate effect. On a fresh mount the fetch
+  // could race ahead with authorizationCode === null, the server returns hash
+  // mismatch, and the screen renders empty.
+  // useEffect(() => {
+  //   if (deviceID) {
+  //     getProcedureList();
+  //   }
+  // }, [deviceID]);
   useEffect(() => {
-    if (deviceID) {
+    if (deviceID && authorizationCode) {
       getProcedureList();
     }
-  }, [deviceID]);
+  }, [deviceID, authorizationCode]);
 
   // RHCM 5/15/2026: Sync currentProcedureSerial to the procedure being viewed.
   // Without this, opening a procedure from the library kept the stale serial from

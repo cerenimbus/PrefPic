@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
   View,
   Text,
@@ -11,9 +12,9 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   Alert,
-  SafeAreaView,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CryptoJS from "crypto-js";
@@ -44,7 +45,7 @@ const AddPearls: React.FC = () => {
   const [watchFor, setWatchFor] = useState<string>("");
   const [neverDo, setNeverDo] = useState<string>("");
   const [activeField, setActiveField] =
-    useState<React.RefObject<TextInput> | null>(null);
+    useState<React.RefObject<TextInput | null> | null>(null);
 
   const procedureSerial = Array.isArray(params.serial)
     ? params.serial[0]
@@ -101,7 +102,15 @@ const AddPearls: React.FC = () => {
         `procedurePearls_${procedureName}`
       );
       if (existingEntries) {
-        const pearlsArray: PearlEntry[] = JSON.parse(existingEntries);
+        // RHCM 5/28/2026: Wrap in try/catch so corrupted stored pearls don't
+        // crash this screen's initial render.
+        // const pearlsArray: PearlEntry[] = JSON.parse(existingEntries);
+        let pearlsArray: PearlEntry[] = [];
+        try {
+          pearlsArray = JSON.parse(existingEntries) as PearlEntry[];
+        } catch (error) {
+          console.error("Failed to parse stored pearls:", error);
+        }
         if (pearlsArray.length > 0) {
           const lastEntry = pearlsArray[pearlsArray.length - 1];
           setAlwaysDo(lastEntry.always);
@@ -118,7 +127,7 @@ const AddPearls: React.FC = () => {
     setActiveField(null);
   };
 
-  const handleFocus = (inputRef: React.RefObject<TextInput>) => {
+  const handleFocus = (inputRef: React.RefObject<TextInput | null>) => {
     setActiveField(inputRef);
     setTimeout(() => {
       scrollViewRef.current?.scrollTo({ y: 100, animated: true });

@@ -1,10 +1,21 @@
 import { Stack, useSegments } from "expo-router";
 import { AuthProvider } from "../context/AuthContext";
+// RHCM 5/28/2026: Added SafeAreaProvider so SafeAreaView/useSafeAreaInsets from
+// react-native-safe-area-context can actually read the device insets. Without
+// this provider every safe-area-context consumer falls back to zero, which is
+// why content was sliding under the notch. Also added expo-status-bar so the
+// status bar style is explicit (default was sometimes white text on white bg
+// on Android).
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 
 export default function RootLayout() {
   const segments = useSegments();
-  console.log("Current Route:", segments);
+  // RHCM 5/28/2026: Removed per-navigation console.log (fired on every route change).
+  // console.log("Current Route:", segments);
   return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
     <AuthProvider>
       <Stack>
         <Stack.Screen name="loading" options={{ headerShown: false }} />
@@ -34,5 +45,6 @@ export default function RootLayout() {
         <Stack.Screen name="mainAccountPage" options={{ headerShown: false }} />
       </Stack>
     </AuthProvider>
+    </SafeAreaProvider>
   );
 }

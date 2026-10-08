@@ -10,8 +10,8 @@
 import { CameraView, CameraType, FlashMode, useCameraPermissions } from "expo-camera";
 import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
-  SafeAreaView,
   Button,
   StyleSheet,
   Text,
@@ -19,6 +19,7 @@ import {
   View,
   Image,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Slider from "@react-native-community/slider";
 // RHCM 5/15/2026: Import from /legacy. SDK 54 deprecated the old top-level API
 // (getInfoAsync, copyAsync, documentDirectory) in favor of new File/Directory
@@ -28,6 +29,40 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import { GestureHandlerRootView, PinchGestureHandler } from "react-native-gesture-handler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect } from "react";
+
+// RHCM 5/28/2026: Clean up old tempImage_*.jpg files in the document directory
+// on camera mount. Each shot now writes a uniquely named file (to avoid the
+// "overwrite a URI still referenced by other screens" crash), so without this
+// cleanup the temp files would accumulate forever and bloat device storage.
+// Anything older than 1 hour is fair game — by then the upload either succeeded
+// (server has the data) or failed permanently.
+async function cleanupOldTempImages() {
+  try {
+    const dir = FileSystem.documentDirectory;
+    if (!dir) return;
+    const entries = await FileSystem.readDirectoryAsync(dir);
+    const now = Date.now();
+    const ONE_HOUR = 60 * 60 * 1000;
+    for (const name of entries) {
+      if (!name.startsWith("tempImage_") || !name.endsWith(".jpg")) continue;
+      // Filenames are tempImage_<timestamp>.jpg
+      const tsMatch = name.match(/tempImage_(\d+)\.jpg/);
+      if (!tsMatch) continue;
+      const ts = parseInt(tsMatch[1], 10);
+      if (isNaN(ts)) continue;
+      if (now - ts > ONE_HOUR) {
+        try {
+          await FileSystem.deleteAsync(dir + name, { idempotent: true });
+        } catch {
+          // Ignore individual delete failures — best-effort cleanup
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Temp image cleanup failed:", error);
+  }
+}
 
 export default function CameraScreen() {
   const [facing, setFacing] = useState<CameraType>("back");
@@ -37,6 +72,11 @@ export default function CameraScreen() {
   const [zoom, setZoom] = useState(0); // Ranges from 0 to 1
   const cameraRef = useRef<CameraView | null>(null);
   const { procedureName } = useLocalSearchParams<{ procedureName: string }>();
+
+  // RHCM 5/28/2026: Sweep stale temp images each time the camera mounts.
+  useEffect(() => {
+    cleanupOldTempImages();
+  }, []);
 
   if (!permission) return <View />;
   if (!permission.granted) {

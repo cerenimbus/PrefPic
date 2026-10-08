@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from "react";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   ScrollView,
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import BottomNavigation from "../components/bottomNavDemo";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";
 import { getDeviceID } from "../components/deviceInfo";
+import { safeJsonParse } from "../components/safeJsonParse";
 import { Dimensions } from "react-native";
 
 import Ionicons from "react-native-vector-icons/Ionicons"; // ADDED: JM 03-21-2025
@@ -238,7 +240,11 @@ const LibraryScreen: React.FC = () => {
   const handleCodeSubmit = async () => {
     if (!deviceID || Array.isArray(deviceID)) return;
 
-    const parsedDeviceInfo = JSON.parse(deviceID.id);
+    // RHCM 5/28/2026: Use safe parse so a malformed device id doesn't crash
+    // this handler. Falls back to an empty object; the downstream code is
+    // already null-safe via optional chaining.
+    // const parsedDeviceInfo = JSON.parse(deviceID.id);
+    const parsedDeviceInfo = safeJsonParse<Record<string, any>>(deviceID.id, {});
 
     setIsLoading(true);
 

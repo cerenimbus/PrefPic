@@ -313,6 +313,7 @@
 // });
 import { router, useRouter, useLocalSearchParams } from "expo-router";
 import React, { useState, useEffect } from "react";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
   View,
   Text,
@@ -321,9 +322,9 @@ import {
   ScrollView,
   Image,
   Alert,
-  SafeAreaView,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
   View,
   Text,
@@ -12,16 +13,19 @@ import {
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
   Platform,
-  SafeAreaView,
   ActivityIndicator
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import { Checkbox } from "react-native-paper";
 import { Feather } from "@expo/vector-icons";
 import CryptoJS from "crypto-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { getDeviceID } from "../components/deviceInfo";
+import {
+  getDeviceID,
+  readStoredAuthorizationCode,
+} from "../components/deviceInfo";
 
 const CreateAccount = () => {
   const [form, setForm] = useState({
@@ -75,9 +79,9 @@ const CreateAccount = () => {
   const [phoneError, setPhoneError] = useState("");
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   //   const [activeField, setActiveField] = useState<React.RefObject<TextInput> | null>(null);
-  const [activeField, setActiveField] = useState<React.RefObject<
-    TextInput | View
-  > | null>(null);
+  const [activeField, setActiveField] = useState<
+    React.RefObject<TextInput | View | null> | null
+  >(null);
 
   //   const [role, setRole] = useState<string>(""); // Ensure role is properly initialized
   //   const [specialty, setSpecialty] = useState<string>("");
@@ -133,7 +137,7 @@ const CreateAccount = () => {
     const fetchAuthorizationCode = async () => {
       try {
         console.log("Fetching authorization code from AsyncStorage...");
-        const code = await AsyncStorage.getItem("authorizationCode");
+        const code = await readStoredAuthorizationCode();
         if (code) {
           console.log("Fetched authorization code:", code); // Debugging statement
           setAuthorizationCode(code);
@@ -206,7 +210,7 @@ const CreateAccount = () => {
   //   }, 300);
   // };
 
-  const handleFocus = (inputRef: React.RefObject<TextInput | View>) => {
+  const handleFocus = (inputRef: React.RefObject<TextInput | View | null>) => {
     setActiveField(inputRef);
     setTimeout(() => {
       inputRef.current?.measure((x, y, width, height, pageX, pageY) => {
@@ -265,6 +269,13 @@ const CreateAccount = () => {
       "0"
     )}:${String(currentDate.getMinutes()).padStart(2, "0")}`;
 
+    // RHCM 10/02/2026: Guard the account creation API against blank or stale auth state so the post-demo flow can still create the account reliably.
+    const storedAuthorizationCode = authorizationCode || (await readStoredAuthorizationCode());
+    if (!storedAuthorizationCode) {
+      Alert.alert("Authorization Error", "Device information or authorization code not found.");
+      return;
+    }
+
     const newdevice = "";
     const newdate = "";
     const keyString = `${deviceID.id}${formattedDate}`;
@@ -278,7 +289,7 @@ const CreateAccount = () => {
       deviceID.model
     )}&DeviceVersion=${encodeURIComponent(
       deviceID.version
-    )}&Date=${formattedDate}&Key=${key}&AC=${authorizationCode}&First=${encodeURIComponent(
+    )}&Date=${formattedDate}&Key=${key}&AC=${storedAuthorizationCode}&First=${encodeURIComponent(
       form.firstName
     )}&Last=${encodeURIComponent(form.lastName)}&Title=${encodeURIComponent(
       form.title

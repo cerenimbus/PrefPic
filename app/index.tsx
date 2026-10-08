@@ -1,5 +1,9 @@
 import React from "react";
-import { ImageBackground, Image,StyleSheet,TouchableOpacity,View,Text, SafeAreaView} from "react-native";
+// RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context so it
+// actually respects the device insets (the react-native built-in is iOS-only).
+// import { ImageBackground, Image,StyleSheet,TouchableOpacity,View,Text, SafeAreaView} from "react-native";
+import { ImageBackground, Image,StyleSheet,TouchableOpacity,View,Text} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useContext,useState,useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
