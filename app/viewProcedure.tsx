@@ -331,6 +331,8 @@ import { XMLParser } from "fast-xml-parser";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { Feather } from "@expo/vector-icons"; // ADDED: JM 03-21-2025
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
+import { stashImageForNavigation } from "../components/photoUri"; // RHCM 12/08/2026
 
 export default function () {
   const [deviceID, setDeviceID] = useState<{ id: string } | null>(null);
@@ -349,6 +351,7 @@ export default function () {
   ); // Added state for authorization code
 
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const params = useLocalSearchParams();
   const { serial } = params;
   // const [imageDetails, setImageDetails] = useState<
@@ -537,7 +540,7 @@ export default function () {
         router.push({
           pathname: "editPictureText",
           params: {
-            photoUri: images[navigateIndex],
+            photoUri: stashImageForNavigation(images[navigateIndex]), // RHCM 12/08/2026: short key instead of the whole base64 image (was: images[navigateIndex])
             imageIndex: navigateIndex,
             procedureName: procedureName,
             updatedDescription: pictureName,
@@ -593,12 +596,16 @@ export default function () {
     });
   };
 
+  // RHCM 12/08/2026: Removed the 1-second delay before navigating (QA 1.1.9 item 6 - lag / duplicate screens).
+  // const handleNextPress = () => {
+  //   setIsLoading(true);
+  //   setTimeout(() => {
+  //     navigateToLibrary(); // Navigate after the delay
+  //     setIsLoading(false); // Reset loading state after navigation
+  //   }, 1000); // 1000 milliseconds = 1 second
+  // };
   const handleNextPress = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      navigateToLibrary(); // Navigate after the delay
-      setIsLoading(false); // Reset loading state after navigation
-    }, 1000); // 1000 milliseconds = 1 second
+    navigateToLibrary();
   };
 
   const navigateToLibrary = () => {
@@ -738,7 +745,7 @@ export default function () {
                     <TouchableOpacity
                       key={index}
                       style={styles.smallBox}
-                      onPress={() => handleImagePress(index)}
+                      onPress={singleTap(() => handleImagePress(index))}
                     >
                       {images[index] ? (
                         <Image
@@ -760,7 +767,7 @@ export default function () {
               {/* // MODIFIED: JM 03-21-2025 */}
               <View style={styles.cardProcedurePearls}>
                 <Text style={styles.cardTitle}>Procedure Pearls</Text>
-                <TouchableOpacity onPress={navigateToAddPearls}>
+                <TouchableOpacity onPress={singleTap(navigateToAddPearls)}>
                   <Text style={styles.editText}>Edit</Text>
                 </TouchableOpacity>
               </View>
@@ -935,7 +942,11 @@ const styles = StyleSheet.create({
   // MODIFIED: JM 03-21-2025
   centerBox: {
     width: "100%",
-    height: 350,
+    // RHCM 12/08/2026: Removed the fixed height. On phones where only 2 boxes fit per row, the 5 boxes made 3 rows
+    // (~470 tall) inside a 350-tall box that was centered, so they spilled over the title and the Pearls card
+    // (QA 1.1.9 item 4). The box now grows to fit.
+    // height: 350,
+    paddingVertical: 10,
     backgroundColor: "#FFFFFF",
     alignSelf: "center",
     justifyContent: "center",
@@ -947,12 +958,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "flex-start",
-    gap: 10,
-    width: "89.5%", // MODIFIED: JM 03-21-2025
+    // RHCM 12/08/2026: Spacing now comes from each box's margins (see smallBox) so 3 boxes always fit per row.
+    // gap: 10,
+    rowGap: 10,
+    // width: "89.5%", // MODIFIED: JM 03-21-2025
+    width: "100%",
   },
   smallBox: {
-    width: 100,
-    height: 150,
+    // RHCM 12/08/2026: Size boxes as a share of the row (3 per row on every phone) instead of a fixed 100x150,
+    // keeping the same 2:3 shape.
+    // width: 100,
+    // height: 150,
+    width: "31.33%",
+    marginHorizontal: "1%",
+    aspectRatio: 2 / 3,
     backgroundColor: "#D9D9D9",
     borderRadius: 10,
     justifyContent: "center",

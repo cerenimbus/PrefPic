@@ -1,9 +1,10 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState, useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
+import { resolvePhotoUriParam } from "../components/photoUri";
 // RHCM 5/28/2026: Switched SafeAreaView to react-native-safe-area-context.
 import {
   View,
@@ -24,9 +25,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ImageViewer from "react-native-image-zoom-viewer";
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 
 export default function EditPictureText() {
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const [photoUriState, setPhotoUriState] = useState<string | null>(null);
   const [descriptionText, setDescriptionText] = useState<string>("");
   const [notesText, setNotesText] = useState<string>("");
@@ -91,7 +94,9 @@ export default function EditPictureText() {
 
   useEffect(() => {
     if (photoUri) {
-      const cleanedUri = decodeURIComponent(photoUri);
+      // RHCM 12/01/2026: Don't decode a second time (expo-router already decodes params); that broke Expo Go file paths.
+      // const cleanedUri = decodeURIComponent(photoUri);
+      const cleanedUri = resolvePhotoUriParam(photoUri);
       setPhotoUriState(cleanedUri);
     } else {
       setPhotoUriState(null);
@@ -770,7 +775,7 @@ return (
             {/* JCM - 03/26/2025 Added an activity indicator for button feedback */}
             <TouchableOpacity
               style={styles.retakePicture}
-              onPress={navigateToCamera}
+              onPress={singleTap(navigateToCamera)}
               disabled={retakePictureIsLoading}
             >
               {retakePictureIsLoading ? (
@@ -831,7 +836,7 @@ return (
 
   <TouchableOpacity
     style={styles.delete} // same style as the outlined button
-    onPress={navigateToEditPicture}
+    onPress={singleTap(navigateToEditPicture)}
     disabled={isLoading}
   >
     {isLoading ? (

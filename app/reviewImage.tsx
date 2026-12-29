@@ -7,15 +7,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CryptoJS from "crypto-js";
 import { getDeviceID } from '../components/deviceInfo';
+// RHCM 12/01/2026: Expo SDK 58's fetch needs a real file object in FormData (see the "Media" upload below).
+import { File } from "expo-file-system";
+import { encodePhotoUriParam, resolvePhotoUriParam } from "../components/photoUri";
+// RHCM 12/01/2026: Diagnostic logs below only print when debugflag = 1 (components/debug.ts).
+import { debugLog, debugWarn } from "../components/debug";
 import { Modal } from "react-native";
 
 ///Aj 3/14/2025 
 //import for zoom in and zoom out 
 import ImageViewer from 'react-native-image-zoom-viewer';
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 //Add SafeAreaView RJP <--3/5/2025
 
 export default function ReviewImage() {
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
 
   const [photoUriState, setPhotoUriState] = useState<string | null>(null);
   const [isPreview, setIsPreview] = useState(false);
@@ -63,8 +70,20 @@ export default function ReviewImage() {
   // }, [photoUri]);
   useEffect(() => {
     if (photoUri) {
-      setPhotoUriState(decodeURIComponent(photoUri));
+      // RHCM 12/01/2026: decodeURIComponent() here decoded the path a second time (expo-router already decodes params),
+      // turning Expo Go's ".../%2540doomjay09%252FPrefPic/..." into ".../@doomjay09/PrefPic/..." which doesn't exist (ENOENT).
+      // setPhotoUriState(decodeURIComponent(photoUri));
+      const resolvedUri = resolvePhotoUriParam(photoUri);
+      setPhotoUriState(resolvedUri);
+      // RHCM 12/01/2026: Diagnostic - log what the preview screen received and whether that file is on disk.
+      try {
+        const previewFile = new File(resolvedUri || "");
+        debugLog("🖼️ Preview photoUri:", resolvedUri, "exists:", previewFile.exists, "size:", previewFile.exists ? previewFile.size : 0);
+      } catch (e) {
+        debugWarn("🖼️ Preview could not inspect file:", photoUri, e);
+      }
     } else {
+      debugWarn("🖼️ Preview screen opened with no photoUri");
       setPhotoUriState(null);
     }
   }, [photoUri]);
@@ -317,11 +336,24 @@ const navigateToCamera = async () => {
         formData.append("PrefPicVersion", "1");
         formData.append("Procedure", procedureSerial);
         formData.append("Type", fileType);
-        formData.append("Media", {
-            uri: fileUri,
-            type: fileType,
-            name: `upload.${fileType.split("/")[1] || "jpg"}`,
-        } as any);
+        // RHCM 12/01/2026: Expo SDK 58 replaced fetch with Expo's version, which no longer accepts the old React Native
+        // { uri, type, name } object and threw "Unsupported FormDataPart implementation". Attach the photo as an
+        // expo-file-system File instead, so fetch can read its bytes. CreatePicture.php only uses the bytes
+        // (it detects the MIME type itself), so the file name doesn't matter.
+        // formData.append("Media", {
+        //     uri: fileUri,
+        //     type: fileType,
+        //     name: `upload.${fileType.split("/")[1] || "jpg"}`,
+        // } as any);
+        const mediaFile = new File(fileUri);
+        if (!mediaFile.exists) {
+            Alert.alert("Error", "The picture file could not be found. Please take the picture again.");
+            setIsLoading(false);
+            return;
+        }
+        formData.append("Media", mediaFile as any, `upload.${fileType.split("/")[1] || "jpg"}`);
+        // RHCM 12/01/2026: Diagnostic - shows the upload reached the network call and how big the photo is.
+        debugLog("🔹 Uploading photo:", fileUri, "size:", mediaFile.size);
         formData.append("DisplayOrder", displayOrder);
 
         // Make the API call
@@ -340,7 +372,12 @@ const navigateToCamera = async () => {
         console.log("🔹 API Response Body:", data);
         console.log("🔹 API Response Status:", response.status);
         
-        if (response.ok) {
+        // RHCM 12/01/2026: CreatePicture.php reports failures (e.g. "Media error 222", "S3 Upload failed") with HTTP 200,
+        // so response.ok alone treated failed uploads as success and the picture silently went missing.
+        // Also require <Result>Success</Result>.
+        // if (response.ok) {
+        const uploadSucceeded = response.ok && /<Result>\s*Success\s*<\/Result>/.test(data);
+        if (uploadSucceeded) {
             //Alert.alert("Success!", "Image uploaded successfully.");
 
             //--------------------------------------------------------------------------------------
@@ -380,7 +417,9 @@ const navigateToCamera = async () => {
             // Navigate to viewEditPicture WITH passing photoUri in params
             router.push({
                 pathname: "editPictureText",
-                params: { procedureName, photoUri: fileUri },
+                // RHCM 12/01/2026: Encode once so expo-router's decode gives the next screen the exact file path.
+                // params: { procedureName, photoUri: fileUri },
+                params: { procedureName, photoUri: encodePhotoUriParam(fileUri) },
             });
             setIsLoading(false); // Reset loading state on error
 
@@ -450,7 +489,13 @@ useEffect(() => {
         {/* Change photoUri to photoUriState lookup for the function -> RJP 2/11/2025 */}
         {photoUriState ? (
           <TouchableOpacity onPress={handleImageClick}>
-            <Image style={styles.image} source={{ uri: photoUriState }} />
+            {/* RHCM 12/01/2026: Diagnostic - log why the preview image fails to load instead of failing silently. */}
+            <Image
+              style={styles.image}
+              source={{ uri: photoUriState }}
+              onLoad={() => debugLog("🖼️ Preview image loaded")}
+              onError={(e) => debugWarn("🖼️ Preview image failed to load:", photoUriState, e.nativeEvent?.error)}
+            />
           </TouchableOpacity>
         ) : (
           <Text>No image available</Text>// Show this if the URI is invalid or missing
@@ -494,7 +539,7 @@ useEffect(() => {
           {/*JCM - 03/26/2025 Added an activity indicator for button feedback */}
             <TouchableOpacity 
               style={styles.retakebutton} 
-              onPress={navigateToCamera}
+              onPress={singleTap(navigateToCamera)}
               disabled = {retakePictureIsLoading}
             >
             

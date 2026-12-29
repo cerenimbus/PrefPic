@@ -2,9 +2,11 @@ import { router, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState, useEffect, useCallback } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 import { getDeviceID } from '../components/deviceInfo';
 import CryptoJS from "crypto-js";
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
+import { stashImageForNavigation } from "../components/photoUri"; // RHCM 12/08/2026
 
 const styles = StyleSheet.create({
   container: {
@@ -109,6 +111,7 @@ const styles = StyleSheet.create({
 
 export default function ViewEditPicture() {
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const params = useLocalSearchParams();
   const [images, setImages] = useState<string[]>([]);
   const [deviceID, setDeviceID] = useState<{ id: string } | null>(null);
@@ -306,7 +309,7 @@ export default function ViewEditPicture() {
       router.push({
         pathname: "retakePicture",
         params: { 
-          photoUri: images[index], 
+          photoUri: stashImageForNavigation(images[index]), // RHCM 12/08/2026: short key instead of the whole base64 image (was: images[index])
           imageIndex: index, 
           procedureName,
           updatedDescription: descriptionText, // Pass description
@@ -401,7 +404,7 @@ export default function ViewEditPicture() {
       <View style={styles.centerBox}>
         <View style={styles.boxContainer}>
           {Array.from({ length: 5 }).map((_, index) => (
-            <TouchableOpacity key={index} style={styles.smallBox} onPress={() => handleImagePress(index)}>
+            <TouchableOpacity key={index} style={styles.smallBox} onPress={singleTap(() => handleImagePress(index))}>
               {images[index] ? (
                 <Image source={{ uri: images[index] }} style={styles.image} />
               ) : (
@@ -428,7 +431,7 @@ export default function ViewEditPicture() {
           <Text style={styles.addPicturebuttonText}>Add more pictures</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.nextbutton} onPress={navigateToAddPearls}>
+        <TouchableOpacity style={styles.nextbutton} onPress={singleTap(navigateToAddPearls)}>
           <Text style={styles.buttonText}>Next</Text>
         </TouchableOpacity>
       </View>

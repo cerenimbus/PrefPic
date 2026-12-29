@@ -52,25 +52,35 @@ export default function ForgotPassword()  {
 
     if (!isEmailValid) {
       Alert.alert("Invalid Email", "Must enter a validly formatted email.");
+      // RHCM 12/01/2026: Re-enable the button; these early returns left it spinning forever.
+      setSendPasswordIsLoading(false);
       return;
     }
 
     if (!deviceID) {
       Alert.alert("Device Error", "Unable to retrieve device information.");
+      setSendPasswordIsLoading(false); // RHCM 12/01/2026: see above
       return;
     }
 
     try {
-      // Get Authorization Code from AsyncStorage
-      const authorizationCode = await AsyncStorage.getItem("authorizationCode");
-      if (!authorizationCode) {
-        Alert.alert("Authorization Error", "Authorization code not found. Please sign in again.");
-        return;
-      }
+      // RHCM 12/01/2026: Forgot Password is used by people who are NOT signed in (e.g. a fresh TestFlight install),
+      // so there is no authorization code yet. Requiring one blocked the screen with "Authorization code not found".
+      // ForgotPassword.php accepts Key = SHA1(DeviceID + Date) with no AC (confirmed on the live dev server 12/01/2026).
+      // const authorizationCode = await AsyncStorage.getItem("authorizationCode");
+      // if (!authorizationCode) {
+      //   Alert.alert("Authorization Error", "Authorization code not found. Please sign in again.");
+      //   return;
+      // }
 
       // Generate formatted date (MM/DD/YYYY-HH:mm)
       const currentDate = new Date();
       const formattedDate = `${String(currentDate.getMonth() + 1).padStart(2, '0')}/${String(currentDate.getDate()).padStart(2, '0')}/${currentDate.getFullYear()}-${String(currentDate.getHours()).padStart(2, '0')}:${String(currentDate.getMinutes()).padStart(2, '0')}`;
+
+      // RHCM 12/01/2026: Per the Web Service Definition, Key = SHA1(DeviceID + Date + AC) and AC is always sent.
+      // Use the stored code if there is one, otherwise blank (confirmed on the live server: blank AC works, and a
+      // real AC must be included in the key).
+      const authorizationCode = (await AsyncStorage.getItem("authorizationCode")) || "";
 
       // Generate Key using SHA1 (DeviceID + Date + AuthorizationCode)
       const keyString = `${deviceID}${formattedDate}${authorizationCode}`;
@@ -79,7 +89,7 @@ export default function ForgotPassword()  {
       // Construct API URL
       const url = `https://PrefPic.com/dev/PPService/ForgotPassword.php?DeviceID=${encodeURIComponent(
         deviceID
-      )}&Date=${formattedDate}&Key=${key}&AC=${authorizationCode}&Email=${encodeURIComponent(
+      )}&Date=${formattedDate}&Key=${key}&AC=${encodeURIComponent(authorizationCode)}&Email=${encodeURIComponent(
         email
       )}&PrefPicVersion=1`;
 
@@ -98,7 +108,11 @@ export default function ForgotPassword()  {
         const message = resultInfo.Message;
 
         if (resultCode === "Success") {
-          Alert.alert("Success", message || "A password reset link has been sent to your email.");
+          // RHCM 12/01/2026: Spec (Mobile App Specifications, Forgot Password): show the message, then go to Account Sign In.
+          // Alert.alert("Success", message || "A password reset link has been sent to your email.");
+          Alert.alert("Success", message || "A password reset link has been sent to your email.", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
         } else {
           Alert.alert("Failed", message || "An unknown error occurred.");
         }
@@ -114,6 +128,9 @@ export default function ForgotPassword()  {
     } catch (error) {
       console.error("Error during password reset:", error);
       Alert.alert("Error", "An error occurred while processing the request.");
+    } finally {
+      // RHCM 12/01/2026: Always re-enable the button, including after a network error.
+      setSendPasswordIsLoading(false);
     }
   };
 

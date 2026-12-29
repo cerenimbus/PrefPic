@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import BottomNavigation from "../components/bottomNavDemo";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";
@@ -19,7 +19,8 @@ import { getDeviceID } from "../components/deviceInfo";
 import { safeJsonParse } from "../components/safeJsonParse";
 import { Dimensions } from "react-native";
 
-import Ionicons from "react-native-vector-icons/Ionicons"; // ADDED: JM 03-21-2025
+import Ionicons from "@expo/vector-icons/Ionicons"; // ADDED: JM 03-21-2025
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard
 
 interface UserDetails {
   firstName: string;
@@ -51,6 +52,22 @@ const LibraryScreen: React.FC = () => {
     : searchParams.procedureName;
   const [isSurgicalStaff, setIsSurgicalStaff] = useState(false);
   const [userDetails, setUserDetails] = useState<UserDetails | null>(null);
+  // RHCM 12/01/2026: Only show "Finish Demo" while the user is actually in the demo (status "Demo").
+  // Starts false so the button doesn't flash on a real account before storage is read.
+  const [isDemo, setIsDemo] = useState(false);
+  // RHCM 12/08/2026: blocks double taps on this screen's navigation buttons
+  const singleTap = useSingleTap();
+
+  // RHCM 12/01/2026: Re-check on every focus so the button updates after finishing the demo or signing in.
+  useFocusEffect(
+    React.useCallback(() => {
+      const checkDemoStatus = async () => {
+        const storedStatus = await AsyncStorage.getItem("status");
+        setIsDemo(storedStatus === "Demo");
+      };
+      checkDemoStatus();
+    }, [])
+  );
   // MG 02/21/2025
   // added parameters for title, firstName, and lastName
   // const title = Array.isArray(searchParams.title) ? searchParams.title[0] : searchParams.title;
@@ -164,12 +181,17 @@ const LibraryScreen: React.FC = () => {
       router.push("mainAccountPage");
     };
   };
+  // RHCM 12/08/2026: Removed the 1-second delay before navigating (made the app feel laggy and let a second tap open
+  // the screen twice - QA 1.1.9 item 6). Double taps are now blocked by singleTap in the JSX.
+  // const handleNextPressCompleteDemo = () => {
+  //   setIsFinishDemoLoading(true);
+  //   setTimeout(() => {
+  //     navigateToCompleteDemo(); // Navigate after the delay
+  //     setIsFinishDemoLoading(false); // Reset loading state after navigation
+  //   }, 1000); // 1000 milliseconds = 1 second
+  // };
   const handleNextPressCompleteDemo = () => {
-    setIsFinishDemoLoading(true);
-    setTimeout(() => {
-      navigateToCompleteDemo(); // Navigate after the delay
-      setIsFinishDemoLoading(false); // Reset loading state after navigation
-    }, 1000); // 1000 milliseconds = 1 second
+    navigateToCompleteDemo();
   };
   const navigateToCompleteDemo = () => {
     router.push("completeDemo");
@@ -322,12 +344,16 @@ const LibraryScreen: React.FC = () => {
   //throw new Error('Function not implemented.');
   //}
 
+  // RHCM 12/08/2026: Removed the 1-second delay before navigating (see handleNextPressCompleteDemo).
+  // const handleNextPress = () => {
+  //   setIsAddProcedureLoading(true);
+  //   setTimeout(() => {
+  //     navigateToAddProcedure(); // Navigate after the delay
+  //     setIsAddProcedureLoading(false); // Reset loading state after navigation
+  //   }, 1000); // 1000 milliseconds = 1 second
+  // };
   const handleNextPress = () => {
-    setIsAddProcedureLoading(true);
-    setTimeout(() => {
-      navigateToAddProcedure(); // Navigate after the delay
-      setIsAddProcedureLoading(false); // Reset loading state after navigation
-    }, 1000); // 1000 milliseconds = 1 second
+    navigateToAddProcedure();
   };
 
   return (
@@ -346,7 +372,7 @@ const LibraryScreen: React.FC = () => {
           {!isSurgicalStaff && (
             <TouchableOpacity
             style={[styles.addButton, procedures.length >= 6 && { opacity: 0.5 }]}
-            onPress={handleNextPress}
+            onPress={singleTap(handleNextPress)} /* RHCM 12/08/2026: double-tap guard */
             disabled={isAddProcedureLoading || procedures.length >= 6}
           >
             {isAddProcedureLoading ? (
@@ -367,7 +393,7 @@ const LibraryScreen: React.FC = () => {
                 <TouchableOpacity
                   key={index}
                   style={styles.procedureContainer}
-                  onPress={() => navigateToviewProcedure(procedure)}
+                  onPress={singleTap(() => navigateToviewProcedure(procedure))} /* RHCM 12/08/2026: double-tap guard */
                 >
                   <Text style={styles.procedureNameButtonText}>
                     {procedure.name}
@@ -389,7 +415,7 @@ const LibraryScreen: React.FC = () => {
                 <TouchableOpacity
                   key={index}
                   style={styles.procedureContainer}
-                  onPress={() => navigateToviewProcedure(procedure)}
+                  onPress={singleTap(() => navigateToviewProcedure(procedure))} /* RHCM 12/08/2026: double-tap guard */
                 >
                   <Text style={styles.procedureNameButtonText}>
                     {procedure.name}
@@ -406,17 +432,20 @@ const LibraryScreen: React.FC = () => {
               ))}
             </View>
           )}
-          <TouchableOpacity
-            style={styles.finishButton}
-            onPress={handleNextPressCompleteDemo}
-            disabled={isFinishDemoLoading}
-          >
-            {isFinishDemoLoading ? (
-              <ActivityIndicator size="small" color="#3A5A8C" />
-            ) : (
-              <Text style={styles.FinishButtonText}>Finish Demo</Text>
-            )}
-          </TouchableOpacity>
+          {/* RHCM 12/01/2026: Hide "Finish Demo" on real accounts; only shown while status is "Demo". */}
+          {isDemo && (
+            <TouchableOpacity
+              style={styles.finishButton}
+              onPress={singleTap(handleNextPressCompleteDemo)} /* RHCM 12/08/2026: double-tap guard */
+              disabled={isFinishDemoLoading}
+            >
+              {isFinishDemoLoading ? (
+                <ActivityIndicator size="small" color="#3A5A8C" />
+              ) : (
+                <Text style={styles.FinishButtonText}>Finish Demo</Text>
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
       <BottomNavigation />
@@ -517,7 +546,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
-    justifyContent: "space-between",
+    // RHCM 12/08/2026: Was "space-between". After "Finish Demo" was hidden on real accounts, the procedure list became
+    // the last item and got pushed to the bottom of the card (QA 1.1.9 item 3). The Finish Demo button keeps its
+    // marginTop: "auto", so during the demo it still sits at the bottom.
+    // justifyContent: "space-between",
+    justifyContent: "flex-start",
     marginBottom: "8%",
   },
   bottomNav: {

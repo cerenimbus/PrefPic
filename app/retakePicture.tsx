@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
+import { resolvePhotoUriParam } from "../components/photoUri";
 import {
   View,
   Text,
@@ -16,9 +17,11 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 
 export default function RetakePicture() {
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const [photoUriState, setPhotoUriState] = useState<string | null>(null);
   const [descriptionText, setDescriptionText] = useState<string>("");
   const [notesText, setNotesText] = useState<string>("");
@@ -43,7 +46,9 @@ export default function RetakePicture() {
 
   useEffect(() => {
     if (photoUri) {
-      const cleanedUri = decodeURIComponent(photoUri);
+      // RHCM 12/01/2026: Don't decode a second time (expo-router already decodes params); that broke Expo Go file paths.
+      // const cleanedUri = decodeURIComponent(photoUri);
+      const cleanedUri = resolvePhotoUriParam(photoUri);
       setPhotoUriState(cleanedUri);
     } else {
       setPhotoUriState(null);
@@ -305,7 +310,7 @@ export default function RetakePicture() {
 
           <TouchableOpacity
             style={styles.retakePicture}
-            onPress={navigateToCamera}
+            onPress={singleTap(navigateToCamera)}
           >
             <Text style={styles.retakePictureText}>Retake pic</Text>
           </TouchableOpacity>
@@ -337,7 +342,7 @@ export default function RetakePicture() {
 
             <TouchableOpacity
               style={styles.save}
-              onPress={navigateToEditPicture}
+              onPress={singleTap(navigateToEditPicture)}
             >
               <Text style={styles.buttonText}>Save</Text>
             </TouchableOpacity>

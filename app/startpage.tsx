@@ -9,7 +9,7 @@ import { XMLParser } from "fast-xml-parser";
 import { getDeviceID } from "../components/deviceInfo"; // Import getDeviceID function
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 
 export default function StartScreen() {
   const [isChecked, setChecked] = useState(false);
@@ -100,7 +100,9 @@ export default function StartScreen() {
 
   const navigateToIndex = () => {
     if (!isChecked) {
-      AsyncStorage.setItem("isSurgicalStaff", "true");
+      // RHCM 12/21/2026: Removed. This marked a Physician demo user as Surgical Staff just for tapping Get Started
+      // without accepting the Terms, which hid "Add Procedure" in the Library. The type is now set at sign-in.
+      // AsyncStorage.setItem("isSurgicalStaff", "true");
       Alert.alert("Terms & Privacy", "You must accept the Terms and Privacy Policy to proceed.");
       return;
     }

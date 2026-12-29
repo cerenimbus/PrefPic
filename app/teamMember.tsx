@@ -10,7 +10,8 @@ import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";
 import { getDeviceID } from "../components/deviceInfo";
 
-import Ionicons from "react-native-vector-icons/Ionicons";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 
 interface TeamMember {
   id: string;
@@ -40,6 +41,7 @@ const TeamMembersScreen: React.FC = () => {
   const [teamCode, setTeamCode] = useState(""); //
   const [teamNumber, setTeamNumber] = useState("");
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const searchParams = useLocalSearchParams();
   const memberName = Array.isArray(searchParams.memberName)
     ? searchParams.memberName[0]
@@ -406,7 +408,7 @@ const TeamMembersScreen: React.FC = () => {
         {userType === "Physician" && (
           <TouchableOpacity
             style={styles.addButton}
-            onPress={navigateToAddTeamMember}
+            onPress={singleTap(navigateToAddTeamMember)}
             disabled={isAddingMember}
           >
             {isAddingMember ? (

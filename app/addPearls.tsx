@@ -29,10 +29,10 @@ interface PearlEntry {
 
 const AddPearls: React.FC = () => {
   const router = useRouter();
-  const scrollViewRef = useRef<ScrollView | null>(null);
-  const alwaysDoRef = useRef<TextInput | null>(null);
-  const watchForRef = useRef<TextInput | null>(null);
-  const neverDoRef = useRef<TextInput | null>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const alwaysDoRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const watchForRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const neverDoRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const params = useLocalSearchParams();
   // const procedureName = Array.isArray(params.procedureName) ? params.procedureName[0] : params.procedureName;
@@ -45,7 +45,7 @@ const AddPearls: React.FC = () => {
   const [watchFor, setWatchFor] = useState<string>("");
   const [neverDo, setNeverDo] = useState<string>("");
   const [activeField, setActiveField] =
-    useState<React.RefObject<TextInput | null> | null>(null);
+    useState<React.RefObject<React.ComponentRef<typeof TextInput> | null> | null>(null);
 
   const procedureSerial = Array.isArray(params.serial)
     ? params.serial[0]
@@ -127,7 +127,7 @@ const AddPearls: React.FC = () => {
     setActiveField(null);
   };
 
-  const handleFocus = (inputRef: React.RefObject<TextInput | null>) => {
+  const handleFocus = (inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>) => {
     setActiveField(inputRef);
     setTimeout(() => {
       scrollViewRef.current?.scrollTo({ y: 100, animated: true });
@@ -234,11 +234,25 @@ const AddPearls: React.FC = () => {
     });
     setIsLoading(false); // Reset loading state after navigation
   };
-  const handleNextPress = () => {
+  // RHCM 12/08/2026: Removed the 3-second wait before saving the pearls (QA 1.1.9 item 6 - lag). The save now starts
+  // right away; the ref blocks a second tap while it runs, so the pearls can't be saved/navigated twice.
+  // const handleNextPress = () => {
+  //   setIsLoading(true);
+  //     setTimeout(() => {
+  //       navigateToProcedureReviewSummary(); // Navigate after the delay
+  //     }, 3000); // 1000 milliseconds = 1 second
+  // };
+  const isSavingPearlsRef = useRef(false);
+  const handleNextPress = async () => {
+    if (isSavingPearlsRef.current) return;
+    isSavingPearlsRef.current = true;
     setIsLoading(true);
-      setTimeout(() => {
-        navigateToProcedureReviewSummary(); // Navigate after the delay
-      }, 3000); // 1000 milliseconds = 1 second
+    try {
+      await navigateToProcedureReviewSummary();
+    } finally {
+      isSavingPearlsRef.current = false;
+      setIsLoading(false);
+    }
   };
 
   return (
