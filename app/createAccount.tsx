@@ -68,19 +68,19 @@ const CreateAccount = () => {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const scrollViewRef = useRef<ScrollView | null>(null);
-  const firstNameRef = useRef<TextInput | null>(null);
-  const lastNameRef = useRef<TextInput | null>(null);
-  const emailRef = useRef<TextInput | null>(null);
-  const phoneRef = useRef<TextInput | null>(null);
-  const passwordRef = useRef<TextInput | null>(null);
-  const roleRef = useRef<TextInput | null>(null);
-  const specialtyRef = useRef<TextInput | null>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const firstNameRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const lastNameRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const roleRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const specialtyRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [phoneError, setPhoneError] = useState("");
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   //   const [activeField, setActiveField] = useState<React.RefObject<TextInput> | null>(null);
   const [activeField, setActiveField] = useState<
-    React.RefObject<TextInput | View | null> | null
+    React.RefObject<React.ComponentRef<typeof TextInput> | React.ComponentRef<typeof View> | null> | null
   >(null);
 
   //   const [role, setRole] = useState<string>(""); // Ensure role is properly initialized
@@ -210,7 +210,7 @@ const CreateAccount = () => {
   //   }, 300);
   // };
 
-  const handleFocus = (inputRef: React.RefObject<TextInput | View | null>) => {
+  const handleFocus = (inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | React.ComponentRef<typeof View> | null>) => {
     setActiveField(inputRef);
     setTimeout(() => {
       inputRef.current?.measure((x, y, width, height, pageX, pageY) => {
@@ -236,10 +236,13 @@ const CreateAccount = () => {
 
     if (!isValidEmail(form.email)) {
       Alert.alert("Invalid Email", "Must enter a validly formatted email.");
+      // RHCM 12/01/2026: Re-enable the Continue button; these early returns left it spinning forever.
+      setIsContinueEnabled(false);
       return;
     }
     if (!deviceID) {
       Alert.alert("Device ID Error", "Unable to retrieve device ID.");
+      setIsContinueEnabled(false); // RHCM 12/01/2026: see above
       return;
     }
 
@@ -271,10 +274,14 @@ const CreateAccount = () => {
 
     // RHCM 10/02/2026: Guard the account creation API against blank or stale auth state so the post-demo flow can still create the account reliably.
     const storedAuthorizationCode = authorizationCode || (await readStoredAuthorizationCode());
-    if (!storedAuthorizationCode) {
-      Alert.alert("Authorization Error", "Device information or authorization code not found.");
-      return;
-    }
+    // RHCM 12/01/2026: The auth code is OPTIONAL here. Surgical Staff and fresh installs (e.g. TestFlight) reach
+    // Create Account without doing the demo, so they have no code yet, and this check blocked them with
+    // "Device information or authorization code not found". CreateAccount.php handles a missing AC: it looks the
+    // user up by device ID, or creates the user and a new auth code. The Key never included the AC.
+    // if (!storedAuthorizationCode) {
+    //   Alert.alert("Authorization Error", "Device information or authorization code not found.");
+    //   return;
+    // }
 
     const newdevice = "";
     const newdate = "";
@@ -289,7 +296,7 @@ const CreateAccount = () => {
       deviceID.model
     )}&DeviceVersion=${encodeURIComponent(
       deviceID.version
-    )}&Date=${formattedDate}&Key=${key}&AC=${storedAuthorizationCode}&First=${encodeURIComponent(
+    )}&Date=${formattedDate}&Key=${key}&AC=${encodeURIComponent(storedAuthorizationCode || "")}&First=${encodeURIComponent(
       form.firstName
     )}&Last=${encodeURIComponent(form.lastName)}&Title=${encodeURIComponent(
       form.title
@@ -355,11 +362,17 @@ const CreateAccount = () => {
           },
         ]);
       } else {
-        Alert.alert("Error", "Failed to create account.");
+        // RHCM 12/01/2026: Show the server's reason (e.g. email already used) instead of a generic message,
+        // and re-enable the Continue button so the user can fix it and try again.
+        // Alert.alert("Error", "Failed to create account.");
+        const serverMessage = data.match(/<Message>([\s\S]*?)<\/Message>/)?.[1]?.trim();
+        Alert.alert("Error", serverMessage || "Failed to create account.");
+        setIsContinueEnabled(false);
       }
     } catch (error) {
       console.error("Error creating account:", error);
       Alert.alert("Error", "An error occurred during account creation.");
+      setIsContinueEnabled(false); // RHCM 12/01/2026: re-enable Continue after a network error
     }
   };
 

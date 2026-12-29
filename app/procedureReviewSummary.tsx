@@ -9,6 +9,8 @@ import { getDeviceID } from "../components/deviceInfo";
 import CryptoJS from "crypto-js";
 import { XMLParser } from "fast-xml-parser";
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
+import { stashImageForNavigation } from "../components/photoUri"; // RHCM 12/08/2026
 
 export default function ProcedureReviewSummary() {
   const [deviceID, setDeviceID] = useState<{ id: string } | null>(null);
@@ -25,6 +27,7 @@ export default function ProcedureReviewSummary() {
   const [authorizationCode, setAuthorizationCode] = useState<string | null>(null); // Added state for authorization code
   
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const params = useLocalSearchParams();
   const { serial } = params;
   const [imageDetails, setImageDetails] = useState<{ pictureName: string; pictureNote: string; pictureSerial?: string; displayOrder: string }[]>([]);
@@ -240,7 +243,7 @@ useEffect(() => {
           router.push({
               pathname: "editPictureText",
               params: {
-                  photoUri: images[navigateIndex],            
+                  photoUri: stashImageForNavigation(images[navigateIndex]), // RHCM 12/08/2026: short key instead of the whole base64 image (was: images[navigateIndex])
                   imageIndex: navigateIndex,
                   procedureName: procedureName,
                   updatedDescription: pictureName,
@@ -322,13 +325,17 @@ useEffect(() => {
   };
 
 
-  const handleNextPress =  () => {
-    setIsLoading(true);
-    setTimeout(() => {
-        navigateToLibrary(); // Navigate after the delay
-        setIsLoading(false); // Reset loading state after navigation
-      }, 1000); // 1000 milliseconds = 1 second 
-};
+  // RHCM 12/08/2026: Removed the 1-second delay before navigating (QA 1.1.9 item 6 - lag / duplicate screens).
+  // const handleNextPress =  () => {
+  //   setIsLoading(true);
+  //   setTimeout(() => {
+  //       navigateToLibrary(); // Navigate after the delay
+  //       setIsLoading(false); // Reset loading state after navigation
+  //     }, 1000); // 1000 milliseconds = 1 second
+  // };
+  const handleNextPress = () => {
+    navigateToLibrary();
+  };
 
 
 return (
@@ -360,7 +367,7 @@ return (
             <View style={styles.centerBox}>
               <View style={styles.boxContainer}>
                 {Array.from({ length: 5 }).map((_, index) => (
-                  <TouchableOpacity key={index} style={styles.smallBox} onPress={() => handleImagePress(index)}>
+                  <TouchableOpacity key={index} style={styles.smallBox} onPress={singleTap(() => handleImagePress(index))}>
                     {images[index] ? (
                       <Image source={{ uri: images[index] }} style={styles.image} />
                     ) : (
@@ -376,7 +383,7 @@ return (
           <SafeAreaView style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle}>Procedure Pearls</Text>
-              <TouchableOpacity onPress={navigateToAddPearls}>
+              <TouchableOpacity onPress={singleTap(navigateToAddPearls)}>
                 <Text style={styles.editText}>Edit</Text>
               </TouchableOpacity>
             </View>

@@ -5,9 +5,11 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { router } from "expo-router";
 import { usePathname } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSingleTap } from "./useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 
 const BottomNavigation: React.FC = () => {
     const router = useRouter();
+    const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
     const pathname = usePathname();
     const [userType, setUserType] = useState<string | null>(null); //
     
@@ -89,7 +91,7 @@ const BottomNavigation: React.FC = () => {
                 <Text style={isProcedureActive ? styles.navTextActive: styles.navText}>Procedure</Text>
             </TouchableOpacity> */}
             {/* EDITED: JM 03-10-2025*/}
-            <TouchableOpacity style={isProcedureActive ? styles.navItemActive : styles.navItem} onPress={navigateToLibrary}>
+            <TouchableOpacity style={isProcedureActive ? styles.navItemActive : styles.navItem} onPress={singleTap(navigateToLibrary)}>
                 <Image 
                     source={require('../assets/Procedure_blue.png')}
                     style={[styles.icon, isProcedureActive && styles.iconActive]} 
@@ -100,7 +102,7 @@ const BottomNavigation: React.FC = () => {
 
 
             {/* <TouchableOpacity style={styles.navItem}//turn to false for testing 
-             onPress={() => router.push('addTeamMember')}>
+             onPress={singleTap(() => router.push('addTeamMember'))}>
                 <Image 
                     source={require('../assets/Team_grayed.png')}
                     style={styles.icon}/>
@@ -117,7 +119,7 @@ const BottomNavigation: React.FC = () => {
             </TouchableOpacity> */}
 
             {/* EDITED: JM 03-10-2025*/}
-            <TouchableOpacity style={isTeamActive || isTeamActive1 ? styles.navItemActive : styles.navItem} onPress={navigateToTeamMember}>
+            <TouchableOpacity style={isTeamActive || isTeamActive1 ? styles.navItemActive : styles.navItem} onPress={singleTap(navigateToTeamMember)}>
                 <Image 
                     source={require('../assets/Team_blue.png')}
                     style={[styles.icon, (isTeamActive || isTeamActive1) && styles.iconActive]} 
@@ -138,7 +140,7 @@ const BottomNavigation: React.FC = () => {
             </TouchableOpacity> */}
 
             {/* EDITED: JM 03-10-2025*/}
-            <TouchableOpacity style={isHelpActive || ismainAccountPageActive ? styles.navItemActive : styles.navItem} onPress={navigateToHelp}>
+            <TouchableOpacity style={isHelpActive || ismainAccountPageActive ? styles.navItemActive : styles.navItem} onPress={singleTap(navigateToHelp)}>
                 <Image 
                     source={require('../assets/Help_blue.png')}
                     style={[styles.icon, (isHelpActive || ismainAccountPageActive) && styles.iconActive]} 
@@ -163,7 +165,7 @@ const BottomNavigation: React.FC = () => {
             </TouchableOpacity> */}
 
             {/* EDITED: JM 03-10-2025*/}
-            <TouchableOpacity style={isFeedbackActive ? styles.navItemActive : styles.navItem} onPress={navigateToFeedback}>
+            <TouchableOpacity style={isFeedbackActive ? styles.navItemActive : styles.navItem} onPress={singleTap(navigateToFeedback)}>
                 <Image 
                     source={require('../assets/Feedback_blue.png')}
                     style={[styles.icon, isFeedbackActive && styles.iconActive]} 

@@ -18,7 +18,8 @@ import { XMLParser } from "fast-xml-parser";
 import * as Device from "expo-device"; // Import expo-device to get device info
 // import * as SplashScreen from "expo-splash-screen";
 // import { useFonts, DarkerGrotesque_600SemiBold } from "@expo-google-fonts/darker-grotesque";
-import Ionicons from "react-native-vector-icons/Ionicons"; // Import icon
+import Ionicons from "@expo/vector-icons/Ionicons"; // Import icon
+import { useSingleTap } from "../components/useSingleTap"; // RHCM 12/08/2026: double-tap guard (QA 1.1.9 item 6)
 
 export default function Signin() {
   const [email, setEmail] = useState("");
@@ -26,6 +27,7 @@ export default function Signin() {
   const [isChecked, setChecked] = useState(false);
   const [isChecked1, setChecked1] = useState(false);
   const router = useRouter();
+  const singleTap = useSingleTap(); // RHCM 12/08/2026: blocks repeated taps on navigation buttons
   const [isLoading, setIsLoading] = useState(false);
   const [hasCheckedDemo, setHasCheckedDemo] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -183,7 +185,7 @@ export default function Signin() {
       const screenWidth = Dimensions.get("window").width;
 
       // Get device model from expo-device
-      const deviceModel = Device.modelId; // Device model like "iPhone" or "Pixel"
+      const deviceModel = String(Device.modelId); // Device model like "iPhone" or "Pixel" (String() keeps old "null" behavior on types that allow null)
 
       // Get device ID
       const { id: deviceID } = await getDeviceID();
@@ -248,8 +250,35 @@ export default function Signin() {
       const resultInfo = result?.ResultInfo;
 
       if (resultInfo?.Result === "Success") {
-        const authorizationCode = resultInfo?.Auth;
-        const safeAuthCode = authorizationCode || "";
+        // RHCM 11/28/2026: Read Auth as a string (the XML parser can turn a numeric code into a number), and refuse a
+        // "Success" that has no auth code. Before this, an empty code was saved over the demo's valid code, which caused
+        // "Device information or authorization code not found" on Add Procedure and sent the app back to the demo page on restart.
+        const authorizationCode = String(resultInfo?.Auth ?? "").trim();
+        if (!authorizationCode) {
+          console.warn("Sign-in returned Success without an Auth code:", data);
+          Alert.alert(
+            "Sign-In Failed",
+            "The server did not return an authorization code. Please try again or contact support."
+          );
+          return;
+        }
+        const safeAuthCode = authorizationCode;
+        // RHCM 12/01/2026: A successful sign-in means the user is on a real account, not the demo.
+        // Per the Mobile App Specifications: Demo = in demo, Active = demo done but NOT signed in,
+        // Verified = signed in. So save "Verified" (hides "Finish Demo", and on restart goes to Main Account Page).
+        // await AsyncStorage.setItem("status", "Active");
+        await AsyncStorage.setItem("status", "Verified");
+        // RHCM 12/21/2026: Save the account type the server returned (<Type>: "Physician" or "Surgical Staff").
+        // Sign-in never saved it, so the Library kept showing "Add Procedure" to Surgical Staff, which the spec forbids
+        // ("If the Type is 'Staff' hide the 'Add' button"). The type is read under three keys in different screens
+        // (type, UserType, isSurgicalStaff), so all three are set. If the server sends no type, the old values are kept.
+        const accountType = String(resultInfo?.Type ?? "").trim();
+        if (accountType) {
+          const isStaffAccount = /staff/i.test(accountType);
+          await AsyncStorage.setItem("type", accountType);
+          await AsyncStorage.setItem("UserType", accountType);
+          await AsyncStorage.setItem("isSurgicalStaff", isStaffAccount ? "true" : "false");
+        }
         // RHCM 10/02/2026: Persist the live auth token in both storage keys to keep the demo/account flow and downstream screens in sync.
         await persistAuthorizationCode(safeAuthCode);
         saveAuthCode(safeAuthCode);
@@ -384,7 +413,7 @@ export default function Signin() {
             </TouchableOpacity>
 
             {/* Create Account Link */}
-            <TouchableOpacity onPress={navigateToCreateAccount}>
+            <TouchableOpacity onPress={singleTap(navigateToCreateAccount)}>
               <Text style={styles.caccount}>Create an account</Text>
             </TouchableOpacity>
             {/* <TouchableOpacity onPress={navigateToTeamAccount}>

@@ -30,6 +30,8 @@ import * as ImageManipulator from "expo-image-manipulator";
 import { GestureHandlerRootView, PinchGestureHandler } from "react-native-gesture-handler";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect } from "react";
+import { encodePhotoUriParam } from "../components/photoUri";
+import { debugflag, debugLog } from "../components/debug";
 
 // RHCM 5/28/2026: Clean up old tempImage_*.jpg files in the document directory
 // on camera mount. Each shot now writes a uniquely named file (to avoid the
@@ -71,6 +73,9 @@ export default function CameraScreen() {
   const [flash, setFlash] = useState<FlashMode>("off");
   const [zoom, setZoom] = useState(0); // Ranges from 0 to 1
   const cameraRef = useRef<CameraView | null>(null);
+  // RHCM 12/08/2026: tap guard for the capture button (see takePicture)
+  const isCapturingRef = useRef(false);
+  const [isCapturing, setIsCapturing] = useState(false);
   const { procedureName } = useLocalSearchParams<{ procedureName: string }>();
 
   // RHCM 5/28/2026: Sweep stale temp images each time the camera mounts.
@@ -109,6 +114,10 @@ export default function CameraScreen() {
 
   async function takePicture() {
     if (!cameraRef.current) return;
+    // RHCM 12/08/2026: Ignore extra taps while a photo is being taken, so a double tap can't open the preview twice.
+    if (isCapturingRef.current) return;
+    isCapturingRef.current = true;
+    setIsCapturing(true);
 
     try {
       // const photoData = await cameraRef.current.takePictureAsync({ flash: flash });
@@ -122,15 +131,27 @@ export default function CameraScreen() {
       // const newUri = FileSystem.documentDirectory + "tempImage.jpg";
       const newUri = FileSystem.documentDirectory + `tempImage_${Date.now()}.jpg`;
       await FileSystem.copyAsync({ from: compressedPhoto.uri, to: newUri });
+      // RHCM 12/01/2026: Diagnostic - confirm the photo file really exists (and its size) before going to the preview screen.
+      // RHCM 12/01/2026: Only runs when debugflag = 1 (components/debug.ts).
+      if (debugflag === 1) {
+        const copiedInfo = await FileSystem.getInfoAsync(newUri);
+        debugLog("📷 Photo saved:", newUri, "exists:", copiedInfo.exists, "size:", copiedInfo.exists ? copiedInfo.size : 0);
+      }
 
       setPhoto(newUri);
 
       router.push({
         pathname: "reviewImage",
-        params: { photoUri: newUri, procedureName },
+        // RHCM 12/01/2026: Encode the file path once; expo-router decodes params, and Expo Go's folder name
+        // contains "%40...%2F...", so an unencoded path arrived changed and the preview couldn't find the file.
+        // params: { photoUri: newUri, procedureName },
+        params: { photoUri: encodePhotoUriParam(newUri), procedureName },
       });
     } catch (error) {
       console.error("Error capturing photo:", error);
+    } finally {
+      isCapturingRef.current = false;
+      setIsCapturing(false);
     }
   }
 
@@ -158,24 +179,38 @@ export default function CameraScreen() {
           {photo ? (
             <Image source={{ uri: photo }} style={styles.camera} />
           ) : (
-            <PinchGestureHandler
-              onGestureEvent={(event) => {
-                const pinchZoom = Math.min(Math.max(event.nativeEvent.scale * zoom, 0), 1);
-                setZoom(pinchZoom);
-              }}
-            >
-              <CameraView
-                ref={cameraRef}
-                style={styles.camera}
-                facing={facing}
-                zoom={zoom}
-                flash={flash}
+            // RHCM 12/08/2026: The capture button used to be a CHILD of <CameraView>. The SDK 58 expo-camera doesn't
+            // support children ("The <CameraView> component does not support children"), and on iOS the camera
+            // preview covered the button (QA 1.1.9 item 5). The button is now a sibling, absolutely positioned on top.
+            <>
+              <PinchGestureHandler
+                onGestureEvent={(event) => {
+                  const pinchZoom = Math.min(Math.max(event.nativeEvent.scale * zoom, 0), 1);
+                  setZoom(pinchZoom);
+                }}
               >
+                <CameraView
+                  ref={cameraRef}
+                  style={styles.camera}
+                  facing={facing}
+                  zoom={zoom}
+                  flash={flash}
+                />
+              </PinchGestureHandler>
+              {/* Old version (button inside CameraView):
+              <CameraView ...>
                 <TouchableOpacity style={styles.captureButton} onPress={takePicture}>
                   <View style={styles.captureInnerButton} />
                 </TouchableOpacity>
-              </CameraView>
-            </PinchGestureHandler>
+              </CameraView> */}
+              <TouchableOpacity
+                style={styles.captureButton}
+                onPress={takePicture}
+                disabled={isCapturing}
+              >
+                <View style={styles.captureInnerButton} />
+              </TouchableOpacity>
+            </>
           )}
         </View>
 
@@ -263,6 +298,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 4,
     borderColor: "#d1d1d1",
+    zIndex: 10, // RHCM 12/08/2026: keep the capture button above the camera preview
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,

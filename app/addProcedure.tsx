@@ -1,6 +1,6 @@
 // Add_1.tsx page
 import { router } from "expo-router";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -155,7 +155,13 @@ const AddProcedure: React.FC = () => {
     }
   };
 
+  // RHCM 12/01/2026: A fast double tap fired handleNextPress twice before isLoading disabled the button,
+  // creating the procedure twice (e.g. serials 1331 and 1332 in the same minute). A ref blocks the second tap immediately.
+  const isSubmittingRef = useRef(false);
+
   const handleNextPress = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     try {
       setIsLoading(true);
       const success = await createProcedure();
@@ -165,6 +171,7 @@ const AddProcedure: React.FC = () => {
     } catch (error) {
       console.error("Error in handleNextPress:", error);
     } finally {
+      isSubmittingRef.current = false;
       setIsLoading(false);
     }
   };

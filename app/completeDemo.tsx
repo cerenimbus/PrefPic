@@ -35,13 +35,15 @@ export default function CompleteDemo() {
 
     //----------------------------------------------------------------------------------------------
     //JCM 03/27/2025: Added a delay navigation until the state update completes.
-    setTimeout(() => {
-      router.push("/createAccount"); // Navigate to CreateAccount screen
-    
-      //JCM 03/27/2025: Set setIsLoading state variable to "false" to enable the Create Account button
-      setCreateAccountIsLoading(false);
-      //----------------------------------------------------------------------------------------------
-    }, 1000);
+    // RHCM 12/08/2026: Removed the 1-second delay (QA 1.1.9 item 6 - lag). The AsyncStorage write above is already
+    // awaited, so there is nothing to wait for. The button stays disabled (createAccountIsLoading) until we leave.
+    // setTimeout(() => {
+    //   router.push("/createAccount"); // Navigate to CreateAccount screen
+    //   //JCM 03/27/2025: Set setIsLoading state variable to "false" to enable the Create Account button
+    //   setCreateAccountIsLoading(false);
+    // }, 1000);
+    router.push("/createAccount"); // Navigate to CreateAccount screen
+    setCreateAccountIsLoading(false);
     //----------------------------------------------------------------------------------------------
   };
 
